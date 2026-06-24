@@ -1,0 +1,79 @@
+# ── macOS ──────────────────────────────────────────────────────────────────
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# ── Python ─────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+.venv/
+venv/
+env/
+.env
+.env.*
+!.env.example
+pip-log.txt
+pip-delete-this-directory.txt
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+*.cover
+
+# ── Node / React frontend ───────────────────────────────────────────────────
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+frontend/dist/
+frontend/build/
+.next/
+.nuxt/
+
+# ── Docker ──────────────────────────────────────────────────────────────────
+*.env.local
+
+# ── ChromaDB vector store ───────────────────────────────────────────────────
+chroma_db/
+chroma/
+vector_store/
+*.chroma
+
+# ── PostgreSQL / database ───────────────────────────────────────────────────
+*.sql.bak
+pgdata/
+
+# ── LangSmith / observability ──────────────────────────────────────────────
+langsmith_traces/
+
+# ── Secrets & credentials ──────────────────────────────────────────────────
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+credentials.json
+service_account*.json
+gcp-key*.json
+
+# ── IDE ─────────────────────────────────────────────────────────────────────
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# ── Logs ────────────────────────────────────────────────────────────────────
+*.log
+logs/
