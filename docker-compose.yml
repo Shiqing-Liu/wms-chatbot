@@ -1,0 +1,12 @@
+services:
+  backend:
+    build: ./backend
+    ports:
+      - "8000:8000"
+    env_file: .env
+    volumes:
+      - ./Documents:/app/Documents:ro
+      - chroma_data:/data/chroma
+
+volumes:
+  chroma_data:

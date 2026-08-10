@@ -1,0 +1,79 @@
+import os
+import glob
+import re
+from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+import chromadb
+import anthropic
+
+app = FastAPI()
+
+chroma_client = chromadb.PersistentClient(path="/data/chroma")
+collection = chroma_client.get_or_create_collection("wms_docs")
+claude = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
+
+
+def chunk_markdown(text: str):
+    # Split on ## section headings, keep each section as one chunk
+    sections = re.split(r"\n(?=## )", text)
+    return [s.strip() for s in sections if len(s.strip()) > 80]
+
+
+@app.on_event("startup")
+async def ingest_on_startup():
+    if collection.count() > 0:
+        return
+    docs_path = "/app/Documents"
+    for filepath in sorted(glob.glob(f"{docs_path}/*.md")):
+        filename = os.path.basename(filepath)
+        with open(filepath) as f:
+            content = f.read()
+        chunks = chunk_markdown(content)
+        for i, chunk in enumerate(chunks):
+            collection.add(
+                documents=[chunk],
+                metadatas=[{"source": filename}],
+                ids=[f"{filename}__{i}"],
+            )
+    print(f"Ingested {collection.count()} chunks from {docs_path}")
+
+
+class ChatRequest(BaseModel):
+    question: str
+
+
+@app.post("/chat")
+def chat(req: ChatRequest):
+    results = collection.query(query_texts=[req.question], n_results=5)
+    chunks = results["documents"][0]
+    sources = [m["source"] for m in results["metadatas"][0]]
+
+    context = "\n\n---\n\n".join(
+        f"[Source: {sources[i]}]\n{chunks[i]}" for i in range(len(chunks))
+    )
+
+    response = claude.messages.create(
+        model="claude-sonnet-4-6",
+        max_tokens=1024,
+        messages=[
+            {
+                "role": "user",
+                "content": (
+                    "You are a WMS operations assistant. Answer the operator's question "
+                    "using only the provided documentation context. Be concise and specific. "
+                    "For procedural questions use numbered steps.\n\n"
+                    f"Context from knowledge base:\n{context}\n\n"
+                    f"Operator question: {req.question}"
+                ),
+            }
+        ],
+    )
+
+    return {
+        "answer": response.content[0].text,
+        "sources": list(dict.fromkeys(sources)),
+    }
+
+
+app.mount("/", StaticFiles(directory="/app/static", html=True), name="static")
