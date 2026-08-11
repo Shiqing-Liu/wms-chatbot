@@ -1,15 +1,20 @@
 import os
 import glob
 import re
+from pathlib import Path
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 import chromadb
 import anthropic
+from dotenv import load_dotenv
+
+BASE_DIR = Path(__file__).parent
+load_dotenv(BASE_DIR.parent / ".env")
 
 app = FastAPI()
 
-chroma_client = chromadb.PersistentClient(path="/data/chroma")
+chroma_client = chromadb.PersistentClient(path=str(BASE_DIR / "chroma_data"))
 collection = chroma_client.get_or_create_collection("wms_docs")
 claude = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
 
@@ -24,7 +29,7 @@ def chunk_markdown(text: str):
 async def ingest_on_startup():
     if collection.count() > 0:
         return
-    docs_path = "/app/Documents"
+    docs_path = str(BASE_DIR.parent / "Documents")
     for filepath in sorted(glob.glob(f"{docs_path}/*.md")):
         filename = os.path.basename(filepath)
         with open(filepath) as f:
@@ -76,4 +81,4 @@ def chat(req: ChatRequest):
     }
 
 
-app.mount("/", StaticFiles(directory="/app/static", html=True), name="static")
+app.mount("/", StaticFiles(directory=str(BASE_DIR / "static"), html=True), name="static")

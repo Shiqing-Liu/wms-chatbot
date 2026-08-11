@@ -3,3 +3,4 @@ uvicorn[standard]
 chromadb
 anthropic
 aiofiles
+python-dotenv

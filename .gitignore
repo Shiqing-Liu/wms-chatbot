@@ -48,6 +48,7 @@ frontend/build/
 # ── ChromaDB vector store ───────────────────────────────────────────────────
 chroma_db/
 chroma/
+chroma_data/
 vector_store/
 *.chroma
 
