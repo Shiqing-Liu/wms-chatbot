@@ -83,4 +83,10 @@ def chat(req: ChatRequest):
     }
 
 
+# add for test 0921
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+
 app.mount("/", StaticFiles(directory=str(BASE_DIR / "static"), html=True), name="static")
