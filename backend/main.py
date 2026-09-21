@@ -1,6 +1,7 @@
 import os
 import glob
 import re
+from contextlib import asynccontextmanager
 from pathlib import Path
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
@@ -11,8 +12,6 @@ from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).parent
 load_dotenv(BASE_DIR.parent / ".env")
-
-app = FastAPI()
 
 chroma_client = chromadb.PersistentClient(path=str(BASE_DIR / "chroma_data"))
 collection = chroma_client.get_or_create_collection("wms_docs")
@@ -25,23 +24,26 @@ def chunk_markdown(text: str):
     return [s.strip() for s in sections if len(s.strip()) > 80]
 
 
-@app.on_event("startup")
-async def ingest_on_startup():
-    if collection.count() > 0:
-        return
-    docs_path = str(BASE_DIR.parent / "Documents")
-    for filepath in sorted(glob.glob(f"{docs_path}/*.md")):
-        filename = os.path.basename(filepath)
-        with open(filepath) as f:
-            content = f.read()
-        chunks = chunk_markdown(content)
-        for i, chunk in enumerate(chunks):
-            collection.add(
-                documents=[chunk],
-                metadatas=[{"source": filename}],
-                ids=[f"{filename}__{i}"],
-            )
-    print(f"Ingested {collection.count()} chunks from {docs_path}")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    if collection.count() == 0:
+        docs_path = str(BASE_DIR.parent / "Documents")
+        for filepath in sorted(glob.glob(f"{docs_path}/*.md")):
+            filename = os.path.basename(filepath)
+            with open(filepath) as f:
+                content = f.read()
+            chunks = chunk_markdown(content)
+            for i, chunk in enumerate(chunks):
+                collection.add(
+                    documents=[chunk],
+                    metadatas=[{"source": filename}],
+                    ids=[f"{filename}__{i}"],
+                )
+        print(f"Ingested {collection.count()} chunks from {docs_path}")
+    yield
+
+
+app = FastAPI(lifespan=lifespan)
 
 
 class ChatRequest(BaseModel):
