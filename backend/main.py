@@ -14,7 +14,7 @@ BASE_DIR = Path(__file__).parent
 load_dotenv(BASE_DIR.parent / ".env")
 
 chroma_client = chromadb.PersistentClient(path=str(BASE_DIR / "chroma_data"))
-collection = chroma_client.get_or_create_collection("wms_docs")
+collection = chroma_client.get_or_create_collection("wms_docs")  # 创建collection时可以指定embedding_function
 claude = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
 
 
