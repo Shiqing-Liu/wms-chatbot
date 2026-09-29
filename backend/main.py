@@ -26,8 +26,8 @@ def chunk_markdown(text: str):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    docs_path = str(BASE_DIR.parent / "Documents")
     if collection.count() == 0:
-        docs_path = str(BASE_DIR.parent / "Documents")
         for filepath in sorted(glob.glob(f"{docs_path}/*.md")):
             filename = os.path.basename(filepath)
             with open(filepath) as f:
@@ -39,7 +39,9 @@ async def lifespan(app: FastAPI):
                     metadatas=[{"source": filename}],
                     ids=[f"{filename}__{i}"],
                 )
-        print(f"Ingested {collection.count()} chunks from {docs_path}")
+        print(f"Collection created. Ingested {collection.count()} chunks from {docs_path}")
+    else:
+        print(f"Collection exists. Including {collection.count()} chunks from {docs_path}")
     yield
 
 
