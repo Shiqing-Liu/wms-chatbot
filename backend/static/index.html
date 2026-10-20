@@ -73,6 +73,16 @@
       color: #64748b;
     }
     .sources span { font-weight: 600; color: #475569; }
+    .error-msg {
+      display: none;
+      margin-top: 16px;
+      padding: 10px 14px;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-radius: 6px;
+      font-size: 13px;
+      color: #b91c1c;
+    }
   </style>
 </head>
 <body>
@@ -84,6 +94,7 @@
     <br />
     <button id="submit-btn" onclick="ask()">Ask</button>
 
+    <div class="error-msg" id="error-msg"></div>
     <div class="loader" id="loader">Searching knowledge base and generating answer...</div>
 
     <div class="answer-box" id="answer-box">
@@ -103,6 +114,7 @@
       btn.disabled = true;
       document.getElementById("loader").style.display = "block";
       document.getElementById("answer-box").style.display = "none";
+      document.getElementById("error-msg").style.display = "none";
 
       try {
         const resp = await fetch("/chat", {
@@ -112,10 +124,15 @@
         });
         const data = await resp.json();
 
-        document.getElementById("answer-text").innerHTML = marked.parse(data.answer);
-        document.getElementById("sources").innerHTML =
-          "<span>Sources:</span> " + data.sources.join(", ");
-        document.getElementById("answer-box").style.display = "block";
+        if (!resp.ok) {
+          document.getElementById("error-msg").textContent = data.error || "Something went wrong.";
+          document.getElementById("error-msg").style.display = "block";
+        } else {
+          document.getElementById("answer-text").innerHTML = marked.parse(data.answer);
+          document.getElementById("sources").innerHTML =
+            "<span>Sources:</span> " + data.sources.join(", ");
+          document.getElementById("answer-box").style.display = "block";
+        }
       } finally {
         document.getElementById("loader").style.display = "none";
         btn.disabled = false;
