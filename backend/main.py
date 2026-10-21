@@ -50,18 +50,8 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 
 
-@app.exception_handler(RequestValidationError)
-async def validation_exception_handler(request, exc):
-    for error in exc.errors():
-        if error["type"] == "string_too_short":
-            return JSONResponse(status_code=422, content={"error": "Question cannot be empty."})
-        if error["type"] == "string_too_long":
-            return JSONResponse(status_code=422, content={"error": "Question must be 2000 characters or fewer."})
-    return JSONResponse(status_code=422, content={"error": "Invalid input."})
-
-
 class ChatRequest(BaseModel):
-    question: str = Field(min_length=1, max_length=2000)
+    question: str
 
 
 @app.post("/chat")
@@ -83,7 +73,10 @@ def chat(req: ChatRequest):
                 "content": (
                     "You are a WMS operations assistant. Answer the operator's question "
                     "using only the provided documentation context. Be concise and specific. "
-                    "For procedural questions use numbered steps.\n\n"
+                    "For procedural questions use numbered steps. "
+                    "If the context does not contain relevant information to answer the question, "
+                    "respond only with: 'I couldn't find relevant information in the knowledge base "
+                    "for this question. Please consult the relevant manual directly or contact your supervisor.'\n\n"
                     f"Context from knowledge base:\n{context}\n\n"
                     f"Operator question: {req.question}"
                 ),
