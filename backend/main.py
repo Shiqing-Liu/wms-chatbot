@@ -43,7 +43,7 @@ async def lifespan(app: FastAPI):
                 )
         print(f"Collection created. Ingested {collection.count()} chunks from {docs_path}")
     else:
-        print(f"Collection exists. Including {collection.count()} chunks from {docs_path}")
+        print(f"Collection already exists. Including {collection.count()} chunks from {docs_path}")
     yield
 
 
@@ -97,3 +97,7 @@ def health():
 
 
 app.mount("/", StaticFiles(directory=str(BASE_DIR / "static"), html=True), name="static")
+
+
+# test code 1117
+print("Starting the FastAPI application...")
