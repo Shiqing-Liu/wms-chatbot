@@ -50,8 +50,18 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 
 
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request, exc):
+    for error in exc.errors():
+        if error["type"] == "string_too_short":
+            return JSONResponse(status_code=422, content={"error": "Question cannot be empty."})
+        if error["type"] == "string_too_long":
+            return JSONResponse(status_code=422, content={"error": "Question must be 2000 characters or fewer."})
+    return JSONResponse(status_code=422, content={"error": "Invalid input."})
+
+
 class ChatRequest(BaseModel):
-    question: str
+    question: str = Field(min_length=1, max_length=2000)
 
 
 @app.post("/chat")
