@@ -15,6 +15,8 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).parent
 load_dotenv(BASE_DIR.parent / ".env")
 
+DISTANCE_THRESHOLD = float(os.environ.get("DISTANCE_THRESHOLD", "0.5"))
+
 chroma_client = chromadb.PersistentClient(path=str(BASE_DIR / "chroma_data"))
 collection = chroma_client.get_or_create_collection(
     "wms_docs",
@@ -69,9 +71,23 @@ class ChatRequest(BaseModel):
 
 @app.post("/chat")
 def chat(req: ChatRequest):
-    results = collection.query(query_texts=[req.question], n_results=5)
-    chunks = results["documents"][0]
-    sources = [m["source"] for m in results["metadatas"][0]]
+    results = collection.query(query_texts=[req.question], n_results=5, include=["documents", "metadatas", "distances"])
+    all_chunks = results["documents"][0]
+    all_sources = [m["source"] for m in results["metadatas"][0]]
+    all_distances = results["distances"][0]
+
+    for src, dist in zip(all_sources, all_distances):
+        print(f"  dist={dist:.4f}  {src}")
+
+    passed = [(c, s, d) for c, s, d in zip(all_chunks, all_sources, all_distances) if d <= DISTANCE_THRESHOLD]
+
+    if not passed:
+        return {
+            "answer": "I couldn't find relevant information in the knowledge base for this question. Please consult the relevant manual directly or contact your supervisor.",
+            "sources": [],
+        }
+
+    chunks, sources, _ = zip(*passed)
 
     context = "\n\n---\n\n".join(
         f"[Source: {sources[i]}]\n{chunks[i]}" for i in range(len(chunks))
@@ -115,3 +131,19 @@ app.mount("/", StaticFiles(directory=str(BASE_DIR / "static"), html=True), name=
 # test code 1117
 print("Starting the FastAPI application...")
 print(f"当前使用的距离度量方式: {collection.configuration['hnsw']['space']}")  # 输出当前使用的距离度量方式
+
+if __name__ == "__main__":
+    test_questions = [
+        ("强相关", "What do I do if the carrier seal number does not match the delivery note?"),
+        ("borderline", "How do I fix a problem with a pallet in the warehouse?"),
+        ("完全无关", "What is the stock price of Apple today?"),
+    ]
+
+    for label, question in test_questions:
+        print(f"\n{'='*60}")
+        print(f"[{label}] {question}")
+        print(f"{'='*60}")
+        req = ChatRequest(question=question)
+        result = chat(req)
+        print(f"answer: {result['answer'][:120]}...")
+        print(f"sources: {result['sources']}")
