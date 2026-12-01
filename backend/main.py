@@ -102,15 +102,17 @@ def chat(req: ChatRequest):
     response = claude.messages.create(
         model="claude-sonnet-4-6",
         max_tokens=1024,
+        system=(
+            "You are a WMS operations assistant. Answer the operator's question "
+            "using only the provided documentation context. Be concise and specific. "
+            "For procedural questions use numbered steps. "
+            f"If the context does not contain relevant information to answer the question, "
+            f"respond only with: '{NO_ANSWER}'"
+        ),
         messages=[
             {
                 "role": "user",
                 "content": (
-                    "You are a WMS operations assistant. Answer the operator's question "
-                    "using only the provided documentation context. Be concise and specific. "
-                    "For procedural questions use numbered steps. "
-                    f"If the context does not contain relevant information to answer the question, "
-                    f"respond only with: '{NO_ANSWER}'\n\n"
                     f"Context from knowledge base:\n{context}\n\n"
                     f"Operator question: {req.question}"
                 ),
