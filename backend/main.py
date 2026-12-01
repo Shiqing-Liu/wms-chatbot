@@ -99,29 +99,35 @@ def chat(req: ChatRequest):
         f"[Source: {sources[i]}]\n{chunks[i]}" for i in range(len(chunks))
     )
 
-    response = claude.messages.create(
-        model="claude-sonnet-4-6",
-        max_tokens=1024,
-        temperature=0.2,
-        system=(
-            "You are a WMS operations assistant. Answer the operator's question "
-            "using only the provided documentation context. Be concise and specific. "
-            "For procedural questions use numbered steps. "
-            "Only state what is explicitly written in the provided context. "
-            "Do not infer, extrapolate, or fill in steps that are not directly stated. "
-            f"If the context does not contain relevant information to answer the question, "
-            f"respond only with: '{NO_ANSWER}'"
-        ),
-        messages=[
-            {
-                "role": "user",
-                "content": (
-                    f"Context from knowledge base:\n{context}\n\n"
-                    f"Operator question: {req.question}"
-                ),
-            }
-        ],
-    )
+    try:
+        response = claude.messages.create(
+            model="claude-sonnet-4-6",
+            max_tokens=1024,
+            temperature=0.2,
+            system=(
+                "You are a WMS operations assistant. Answer the operator's question "
+                "using only the provided documentation context. Be concise and specific. "
+                "For procedural questions use numbered steps. "
+                "Only state what is explicitly written in the provided context. "
+                "Do not infer, extrapolate, or fill in steps that are not directly stated. "
+                f"If the context does not contain relevant information to answer the question, "
+                f"respond only with: '{NO_ANSWER}'"
+            ),
+            messages=[
+                {
+                    "role": "user",
+                    "content": (
+                        f"Context from knowledge base:\n{context}\n\n"
+                        f"Operator question: {req.question}"
+                    ),
+                }
+            ],
+        )
+    except anthropic.APIError:
+        return JSONResponse(
+            status_code=503,
+            content={"error": "The assistant is temporarily unavailable. Please try again in a moment."},
+        )
 
     return {
         "answer": response.content[0].text,
