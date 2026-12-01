@@ -106,6 +106,8 @@ def chat(req: ChatRequest):
             "You are a WMS operations assistant. Answer the operator's question "
             "using only the provided documentation context. Be concise and specific. "
             "For procedural questions use numbered steps. "
+            "Only state what is explicitly written in the provided context. "
+            "Do not infer, extrapolate, or fill in steps that are not directly stated. "
             f"If the context does not contain relevant information to answer the question, "
             f"respond only with: '{NO_ANSWER}'"
         ),
