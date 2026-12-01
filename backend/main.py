@@ -102,6 +102,7 @@ def chat(req: ChatRequest):
     response = claude.messages.create(
         model="claude-sonnet-4-6",
         max_tokens=1024,
+        temperature=0.2,
         system=(
             "You are a WMS operations assistant. Answer the operator's question "
             "using only the provided documentation context. Be concise and specific. "
