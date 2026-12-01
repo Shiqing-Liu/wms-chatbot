@@ -16,6 +16,10 @@ BASE_DIR = Path(__file__).parent
 load_dotenv(BASE_DIR.parent / ".env")
 
 DISTANCE_THRESHOLD = float(os.environ.get("DISTANCE_THRESHOLD", "0.5"))
+NO_ANSWER = (
+    "I couldn't find relevant information in the knowledge base for this question. "
+    "Please consult the relevant manual directly or contact your supervisor."
+)
 
 chroma_client = chromadb.PersistentClient(path=str(BASE_DIR / "chroma_data"))
 collection = chroma_client.get_or_create_collection(
@@ -41,9 +45,11 @@ async def lifespan(app: FastAPI):
                 content = f.read()
             chunks = chunk_markdown(content)
             for i, chunk in enumerate(chunks):
+                section_match = re.match(r"^## (\d+)", chunk)
+                section = section_match.group(1) if section_match else ""
                 collection.add(
                     documents=[chunk],
-                    metadatas=[{"source": filename}],
+                    metadatas=[{"source": filename, "section": section}],
                     ids=[f"{filename}__{i}"],
                 )
         print(f"Collection created. Ingested {collection.count()} chunks from {docs_path}")
@@ -73,7 +79,10 @@ class ChatRequest(BaseModel):
 def chat(req: ChatRequest):
     results = collection.query(query_texts=[req.question], n_results=5, include=["documents", "metadatas", "distances"])
     all_chunks = results["documents"][0]
-    all_sources = [m["source"] for m in results["metadatas"][0]]
+    all_sources = [
+        f"{m['source']}, Section {m['section']}" if m.get("section") else m["source"]
+        for m in results["metadatas"][0]
+    ]
     all_distances = results["distances"][0]
 
     for src, dist in zip(all_sources, all_distances):
@@ -82,10 +91,7 @@ def chat(req: ChatRequest):
     passed = [(c, s, d) for c, s, d in zip(all_chunks, all_sources, all_distances) if d <= DISTANCE_THRESHOLD]
 
     if not passed:
-        return {
-            "answer": "I couldn't find relevant information in the knowledge base for this question. Please consult the relevant manual directly or contact your supervisor.",
-            "sources": [],
-        }
+        return {"answer": NO_ANSWER, "sources": []}
 
     chunks, sources, _ = zip(*passed)
 
@@ -103,9 +109,8 @@ def chat(req: ChatRequest):
                     "You are a WMS operations assistant. Answer the operator's question "
                     "using only the provided documentation context. Be concise and specific. "
                     "For procedural questions use numbered steps. "
-                    "If the context does not contain relevant information to answer the question, "
-                    "respond only with: 'I couldn't find relevant information in the knowledge base "
-                    "for this question. Please consult the relevant manual directly or contact your supervisor.'\n\n"
+                    f"If the context does not contain relevant information to answer the question, "
+                    f"respond only with: '{NO_ANSWER}'\n\n"
                     f"Context from knowledge base:\n{context}\n\n"
                     f"Operator question: {req.question}"
                 ),
@@ -133,6 +138,23 @@ print("Starting the FastAPI application...")
 print(f"当前使用的距离度量方式: {collection.configuration['hnsw']['space']}")  # 输出当前使用的距离度量方式
 
 if __name__ == "__main__":
+    if collection.count() == 0:
+        docs_path = str(BASE_DIR.parent / "Documents")
+        for filepath in sorted(glob.glob(f"{docs_path}/*.md")):
+            filename = os.path.basename(filepath)
+            with open(filepath) as f:
+                content = f.read()
+            chunks = chunk_markdown(content)
+            for i, chunk in enumerate(chunks):
+                section_match = re.match(r"^## (\d+)", chunk)
+                section = section_match.group(1) if section_match else ""
+                collection.add(
+                    documents=[chunk],
+                    metadatas=[{"source": filename, "section": section}],
+                    ids=[f"{filename}__{i}"],
+                )
+        print(f"Ingested {collection.count()} chunks")
+
     test_questions = [
         ("强相关", "What do I do if the carrier seal number does not match the delivery note?"),
         ("borderline", "How do I fix a problem with a pallet in the warehouse?"),
